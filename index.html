@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AURA — Private Performance Architecture</title>
+
+  <!-- Fonts: Syncopate, Inter Tight, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&family=Syncopate:wght@400;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#070709',
+            charcoal: '#111115',
+            charcoalLight: '#18181D',
+            alabaster: '#F5F5F7',
+            slateMuted: '#8E8E93',
+            titanium: '#C89B1E',
+          },
+          fontFamily: {
+            display: ['Syncopate', 'sans-serif'],
+            sans: ['Inter Tight', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Three.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    :root {
+      --bg-obsidian: #050507;
+      --surface-charcoal: #0f0f12;
+      --surface-alabaster: #f4f4f6;
+      --text-alabaster: #f5f5f7;
+      --text-slate: #8e8e93;
+      --accent-titanium: #c89b1e;
+      --hairline: rgba(255, 255, 255, 0.12);
+    }
+
+    /* Deep Bold Golden Text Upgrade */
+    .text-titanium {
+      color: #c89b1e;
+      font-weight: 700 !important;
+      font-size: 1.18em;
+      letter-spacing: 0.14em;
+      text-shadow: 0 2px 14px rgba(184, 134, 11, 0.35);
+    }
+    .font-display .text-titanium,
+    span.text-titanium.font-bold {
+      font-size: 1.05em;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      /* Architectural black & white chiaroscuro mix */
+      background:
+        radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 26%, transparent 55%),
+        radial-gradient(circle at 82% 72%, rgba(245, 245, 247, 0.10) 0%, transparent 45%),
+        linear-gradient(145deg, #040406 0%, #0d0d11 32%, #1d1d22 50%, #0a0a0d 68%, #030305 100%);
+      background-attachment: fixed;
+      color: var(--text-alabaster);
+      font-family: 'Inter Tight', sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Subtle Film Grain Overlay */
+    .grain-overlay {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 90;
+      opacity: 0.03;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+
+    /* Hairline Architectural Borders */
+    .hairline-b {
+      border-bottom: 1px solid var(--hairline);
+    }
+    .hairline-t {
+      border-top: 1px solid var(--hairline);
+    }
+    .hairline-l {
+      border-left: 1px solid var(--hairline);
+    }
+    .hairline-r {
+      border-right: 1px solid var(--hairline);
+    }
+    .hairline-all {
+      border: 1px solid var(--hairline);
+    }
+
+    /* Reveal Animations (Smooth Flowing One-by-One Entrance) */
+    .reveal {
+      opacity: 0;
+      transform: translateY(56px) scale(0.95) perspective(1200px) rotateX(8deg);
+      filter: blur(8px);
+      transition:
+        opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+        filter 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform, opacity, filter;
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1) perspective(1200px) rotateX(0deg);
+      filter: blur(0);
+    }
+
+    /* Continuous Ambient Floating Motion for Visible Boxes */
+    @keyframes floatCard {
+      0%, 100% {
+        transform: translateY(0px);
+      }
+      50% {
+        transform: translateY(-9px);
+      }
+    }
+    .tilt-card.visible {
+      animation: floatCard 6.5s ease-in-out infinite;
+    }
+    .tilt-card.visible:nth-child(even) {
+      animation-delay: -3.25s;
+    }
+    .tilt-card.visible:hover {
+      animation-play-state: paused;
+    }
+
+    /* 3D Perspective Tilt Card */
+    .tilt-card {
+      transform-style: preserve-3d;
+      perspective: 1200px;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.06) 0%, rgba(15, 15, 18, 0.92) 55%, rgba(5, 5, 7, 0.96) 100%);
+      box-shadow:
+        0 25px 60px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      transition: transform 0.2s ease-out, border-color 0.35s ease,
+        background-color 0.35s ease, box-shadow 0.35s ease;
+      will-change: transform;
+    }
+    .tilt-card:hover {
+      border-color: rgba(212, 175, 55, 0.55);
+      box-shadow:
+        0 35px 80px rgba(0, 0, 0, 0.7),
+        0 0 40px rgba(255, 255, 255, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+    .tilt-card > * {
+      transform: translateZ(24px);
+    }
+
+    /* Infinite Marquee */
+    @keyframes marquee {
+      0% {
+        transform: translateX(0%);
+      }
+      100% {
+        transform: translateX(-50%);
+      }
+    }
+    .marquee-track {
+      display: flex;
+      width: max-content;
+      animation: marquee 28s linear infinite;
+    }
+    .marquee-track:hover {
+      animation-play-state: paused;
+    }
+
+    /* Magnetic Button Base */
+    .magnetic-btn {
+      transition: transform 0.2s cubic-bezier(0.25, 1, 0.5, 1),
+        background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #070709;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272d;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #d4af37;
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-alabaster selection:bg-titanium selection:text-obsidian">
+  <!-- Film Grain Overlay -->
+  <div class="grain-overlay"></div>
+
+  <!-- Minimalist Floating Glassmorphic Navigation Bar -->
+  <header class="fixed top-0 left-0 right-0 z-50 px-4 sm:px-6 lg:px-10 pt-4 sm:pt-6">
+    <nav class="glass-nav max-w-[1440px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between">
+      <!-- Logo -->
+      <a href="#" class="font-display text-sm sm:text-base tracking-[0.35em] font-bold text-alabaster flex items-center gap-3">
+        <span class="w-2 h-2 bg-titanium inline-block"></span>
+        AURA
+      </a>
+
+      <!-- Desktop Links -->
+      <div class="hidden md:flex items-center gap-10 font-mono text-[11px] uppercase tracking-[0.2em] text-slateMuted">
+        <a href="#philosophy" class="hover:text-alabaster transition-colors">Philosophy</a>
+        <a href="#spaces" class="hover:text-alabaster transition-colors">Spaces</a>
+        <a href="#classes" class="hover:text-alabaster transition-colors">Classes</a>
+        <a href="#membership" class="hover:text-alabaster transition-colors">Membership</a>
+      </div>
+
+      <!-- CTA Button -->
+      <button
+        onclick="openModal('membership', 'Apply for Membership')"
+        class="magnetic-btn bg-alabaster text-[#9E760D] hover:bg-titanium hover:text-obsidian font-mono text-[11px] sm:text-xs font-bold uppercase tracking-[0.18em] px-4 sm:px-5 py-2.5 transition-colors"
+      >
+        Apply for Membership
+      </button>
+    </nav>
+  </header>
+
+  <!-- 1. HERO SECTION WITH FULL-SCREEN GYM VIDEO & 3D OVERLAY -->
+  <section id="philosophy" class="relative w-full min-h-screen flex flex-col justify-between overflow-hidden bg-obsidian">
+    <!-- Full-Screen Background Gym Video -->
+    <video
+      id="hero-gym-video"
+      class="absolute inset-0 w-full h-full object-cover z-0 grayscale contrast-125 brightness-[0.42] scale-[1.03]"
+      autoplay
+      muted
+      loop
+      playsinline
+      poster="https://images.pexels.com/photos/1552242/pexels-photo-1552242.jpeg?auto=compress&cs=tinysrgb&w=1600"
+    >
+      <source src="https://videos.pexels.com/video-files/5319759/5319759-uhd_2560_1440_25fps.mp4" type="video/mp4" />
+      <source src="https://videos.pexels.com/video-files/4753990/4753990-hd_1920_1080_25fps.mp4" type="video/mp4" />
+    </video>
+
+    <!-- Three.js Full-Viewport Canvas (Transparent Overlay) -->
+    <div id="hero-canvas-container" class="opacity-45 pointer-events-none"></div>
+
+    <!-- Subtle Radial Vignette for Contrast -->
+    <div
+      class="absolute inset-0 z-[2] pointer-events-none"
+      style="background: radial-gradient(circle at 50% 48%, rgba(7,7,9,0.18) 0%, rgba(7,7,9,0.58) 65%, rgba(5,5,7,0.92) 100%);"
+    ></div>
+
+    <!-- Top Spacer -->
+    <div class="h-24 relative z-10"></div>
+
+    <!-- Centered Monumental Typography -->
+    <div class="relative z-10 max-w-6xl mx-auto px-6 text-center pointer-events-none">
+      <div class="inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.28em] text-titanium mb-6 border border-white/10 bg-obsidian/50 backdrop-blur-md px-4 py-1.5">
+        <span class="w-1.5 h-1.5 bg-titanium rounded-full animate-pulse"></span>
+        Sanctuary of Kinetic Precision
+      </div>
+
+      <h1 class="font-display font-bold uppercase tracking-[0.06em] text-alabaster text-3xl sm:text-5xl md:text-6xl lg:text-7xl leading-[1.06]">
+        Engineered for<br />
+        <span class="text-transparent bg-clip-text bg-gradient-to-b from-alabaster via-alabaster to-slateMuted">
+          Peak Human Output
+        </span>
+      </h1>
+
+      <p class="mt-7 max-w-xl mx-auto text-slateMuted text-sm sm:text-base font-light tracking-wide leading-relaxed">
+        An architectural private fitness club built at the intersection of brutalist minimalism, biomechanical telemetry, and restorative science.
+      </p>
+    </div>
+
+    <!-- Hero Bottom Controls: Audio Toggle & Scroll Indicator -->
+    <div class="relative z-10 max-w-[1440px] w-full mx-auto px-6 lg:px-10 pb-8 sm:pb-10 flex items-end justify-between">
+      <!-- Ambient Web Audio API Drone Toggle -->
+      <button
+        id="audio-toggle"
+        onclick="toggleAmbientAudio()"
+        class="pointer-events-auto flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em] text-slateMuted hover:text-alabaster transition-colors border border-white/10 bg-obsidian/60 backdrop-blur-md px-4 py-2.5"
+      >
+        <span id="audio-bars" class="flex items-end gap-[2px] h-3">
+          <span class="w-[2px] h-1 bg-slateMuted transition-all"></span>
+          <span class="w-[2px] h-2 bg-slateMuted transition-all"></span>
+          <span class="w-[2px] h-1.5 bg-slateMuted transition-all"></span>
+        </span>
+        <span id="audio-label">Audio: Off</span>
+      </button>
+
+      <!-- Scroll Down Indicator -->
+      <a
+        href="#spaces"
+        class="hidden sm:flex flex-col items-center gap-3 font-mono text-[10px] uppercase tracking-[0.28em] text-slateMuted hover:text-titanium transition-colors"
+      >
+        <span>Explore Architecture</span>
+        <div class="w-[1px] h-10 bg-gradient-to-b from-titanium to-transparent"></div>
+      </a>
+
+      <!-- Coordinates -->
+      <div class="font-mono text-[10px] uppercase tracking-[0.2em] text-slateMuted hidden md:block text-right">
+        <div>35.6762° N, 139.6503° E</div>
+        <div class="text-white/40 mt-0.5">TYO / LDN / NYC / ZRH</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. THE ARCHITECTURE (SPACES) -->
+  <section id="spaces" class="py-24 sm:py-32 px-6 lg:px-10 max-w-[1440px] mx-auto">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-16 reveal">
+      <div>
+        <div class="font-mono text-[11px] uppercase tracking-[0.25em] text-titanium mb-3">01 / The Architecture</div>
+        <h2 class="font-display text-2xl sm:text-4xl lg:text-5xl font-bold uppercase tracking-[0.04em]">
+          Four Precision Zones
+        </h2>
+      </div>
+      <p class="max-w-md text-slateMuted text-sm sm:text-base font-light leading-relaxed">
+        Monolithic poured concrete, acoustic dampening timber, and museum-grade lighting engineered to eliminate distraction and sharpen focus.
+      </p>
+    </div>
+
+    <!-- Asymmetric Bento Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
+      <!-- Zone 1: Strength Foundry (Wide) -->
+      <div class="tilt-card md:col-span-7 bg-charcoal hairline-all p-8 sm:p-10 min-h-[360px] flex flex-col justify-between relative overflow-hidden group reveal">
+        <div class="absolute inset-0 bg-gradient-to-br from-titanium/10 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
+        <div class="relative z-10 flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.2em] text-slateMuted">
+          <span>Zone 01</span>
+          <span class="text-titanium">420 SQM</span>
+        </div>
+        <div class="relative z-10 mt-12">
+          <h3 class="font-display text-xl sm:text-2xl uppercase tracking-[0.06em] mb-3 group-hover:text-titanium transition-colors">
+            Strength Foundry
+          </h3>
+          <p class="text-slateMuted text-sm max-w-md leading-relaxed mb-6">
+            Calibrated competition platforms, custom obsidian-finished Eleiko racks, and integrated force-plate telemetry under overhead daylight wells.
+          </p>
+          <div class="pt-5 hairline-t flex flex-wrap gap-x-6 gap-y-2 font-mono text-[10px] uppercase tracking-[0.16em] text-white/70">
+            <span>ELEIKO IPF SPEC</span>
+            <span>KEISER PNEUMATICS</span>
+            <span>1000HZ FORCE PLATES</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Zone 2: Metabolic Lab -->
+      <div class="tilt-card md:col-span-5 bg-charcoal hairline-all p-8 sm:p-10 min-h-[360px] flex flex-col justify-between relative overflow-hidden group reveal">
+        <div class="absolute inset-0 bg-gradient-to-bl from-titanium/10 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
+        <div class="relative z-10 flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.2em] text-slateMuted">
+          <span>Zone 02</span>
+          <span class="text-titanium">280 SQM</span>
+        </div>
+        <div class="relative z-10 mt-12">
+          <h3 class="font-display text-xl sm:text-2xl uppercase tracking-[0.06em] mb-3 group-hover:text-titanium transition-colors">
+            Metabolic Lab
+          </h3>
+          <p class="text-slateMuted text-sm leading-relaxed mb-6">
+            Altitude-simulated conditioning chambers with real-time VO2 gas analysis and lactate threshold profiling.
+          </p>
+          <div class="pt-5 hairline-t flex flex-wrap gap-x-6 gap-y-2 font-mono text-[10px] uppercase tracking-[0.16em] text-white/70">
+            <span>WATTBIKE PRO</span>
+            <span>ALTITUDE 3,000M</span>
+            <span>DEXA SCANNING</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Zone 3: Cryo & Thermal Recovery -->
+      <div class="tilt-card md:col-span-5 bg-charcoal hairline-all p-8 sm:p-10 min-h-[340px] flex flex-col justify-between relative overflow-hidden group reveal">
+        <div class="absolute inset-0 bg-gradient-to-tr from-titanium/10 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
+        <div class="relative z-10 flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.2em] text-slateMuted">
+          <span>Zone 03</span>
+          <span class="text-titanium">310 SQM</span>
+        </div>
+        <div class="relative z-10 mt-12">
+          <h3 class="font-display text-xl sm:text-2xl uppercase tracking-[0.06em] mb-3 group-hover:text-titanium transition-colors">
+            Cryo & Thermal
+          </h3>
+          <p class="text-slateMuted text-sm leading-relaxed mb-6">
+            Contrast therapy sanctuary featuring sub-zero electric cryotherapy chambers, basalt steam rooms, and 4°C plunge pools.
+          </p>
+          <div class="pt-5 hairline-t flex flex-wrap gap-x-6 gap-y-2 font-mono text-[10px] uppercase tracking-[0.16em] text-white/70">
+            <span>CRYOBUILT -110°C</span>
+            <span>INFRARED SAUNA</span>
+            <span>HYPERBARIC O2</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Zone 4: Private Performance Suite (Wide) -->
+      <div class="tilt-card md:col-span-7 bg-charcoal hairline-all p-8 sm:p-10 min-h-[340px] flex flex-col justify-between relative overflow-hidden group reveal">
+        <div class="absolute inset-0 bg-gradient-to-tl from-titanium/10 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
+        <div class="relative z-10 flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.2em] text-slateMuted">
+          <span>Zone 04</span>
+          <span class="text-titanium">06 SUITES</span>
+        </div>
+        <div class="relative z-10 mt-12">
+          <h3 class="font-display text-xl sm:text-2xl uppercase tracking-[0.06em] mb-3 group-hover:text-titanium transition-colors">
+            Private Performance Suite
+          </h3>
+          <p class="text-slateMuted text-sm max-w-md leading-relaxed mb-6">
+            Completely isolated soundproof training suites with private entry, dedicated recovery bath, and biometric coach integration.
+          </p>
+          <div class="pt-5 hairline-t flex flex-wrap gap-x-6 gap-y-2 font-mono text-[10px] uppercase tracking-[0.16em] text-white/70">
+            <span>TECHNOGYM ARTIS</span>
+            <span>BIOMETRIC ACCESS</span>
+            <span>CONCIERGE VALET</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. PERFORMANCE METRICS & PARTNER MARQUEE -->
+  <section class="py-20 sm:py-28 hairline-t hairline-b bg-charcoal/40">
+    <div class="max-w-[1440px] mx-auto px-6 lg:px-10">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center mb-20">
+        <div class="lg:col-span-5 reveal">
+          <div class="font-mono text-[11px] uppercase tracking-[0.25em] text-titanium mb-3">02 / Biometric Telemetry</div>
+          <h2 class="font-display text-2xl sm:text-4xl font-bold uppercase tracking-[0.04em] leading-tight">
+            Measured Output.<br />Zero Guesswork.
+          </h2>
+          <p class="mt-5 text-slateMuted text-sm sm:text-base font-light leading-relaxed">
+            Every member receives quarterly DEXA body composition scans, resting metabolic analysis, and individualized load progression engineered by sports physiologists.
+          </p>
+        </div>
+
+        <!-- Animated Counters Grid -->
+        <div class="lg:col-span-7 grid grid-cols-2 gap-px bg-white/10 hairline-all reveal">
+          <div class="bg-obsidian p-7 sm:p-10">
+            <div class="font-display text-3xl sm:text-5xl font-bold text-alabaster mb-2">
+              +<span class="counter" data-target="24">0</span>%
+            </div>
+            <div class="font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-slateMuted">
+              VO2 Max Optimization
+            </div>
+          </div>
+          <div class="bg-obsidian p-7 sm:p-10">
+            <div class="font-display text-3xl sm:text-5xl font-bold text-alabaster mb-2">
+              <span class="counter" data-target="98.4" data-decimals="1">0</span>%
+            </div>
+            <div class="font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-slateMuted">
+              Recovery Ratio
+            </div>
+          </div>
+          <div class="bg-obsidian p-7 sm:p-10">
+            <div class="font-display text-3xl sm:text-5xl font-bold text-alabaster mb-2">
+              <span class="counter" data-target="4.2" data-decimals="1">0</span>kW
+            </div>
+            <div class="font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-slateMuted">
+              Force Output Benchmark
+            </div>
+          </div>
+          <div class="bg-obsidian p-7 sm:p-10">
+            <div class="font-display text-3xl sm:text-5xl font-bold text-titanium mb-2">
+              0<span class="counter" data-target="6">0</span>
+            </div>
+            <div class="font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-slateMuted">
+              Private Suites
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Infinite Horizontal Marquee of Elite Equipment Partners -->
+    <div class="w-full overflow-hidden py-6 hairline-t bg-obsidian">
+      <div class="marquee-track font-display text-xs sm:text-sm tracking-[0.35em] text-white/35 uppercase">
+        <span class="px-10">ELEIKO</span>
+        <span class="px-10 text-titanium/50">•</span>
+        <span class="px-10">KEISER</span>
+        <span class="px-10 text-titanium/50">•</span>
+        <span class="px-10">TECHNOGYM ARTIS</span>
+        <span class="px-10 text-titanium/50">•</span>
+        <span class="px-10">WATTBIKE</span>
+        <span class="px-10 text-titanium/50">•</span>
+        <span class="px-10">CRYOBUILT</span>
+        <span class="px-10 text-titanium/50">•</span>
+        <span class="px-10">DEXA</span>
+        <span class="px-10 text-titanium/50">•</span>
+        <!-- Duplicate for seamless loop -->
+        <span class="px-10">ELEIKO</span>
+        <span class="px-10 text-titanium/50">•</span>
+        <span class="px-10">KEISER</span>
+        <span class="px-10 text-titanium/50">•</span>
+        <span class="px-10">TECHNOGYM ARTIS</span>
+        <span class="px-10 text-titanium/50">•</span>
+        <span class="px-10">WATTBIKE</span>
+        <span class="px-10 text-titanium/50">•</span>
+        <span class="px-10">CRYOBUILT</span>
+        <span class="px-10 text-titanium/50">•</span>
+        <span class="px-10">DEXA</span>
+        <span class="px-10 text-titanium/50">•</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. CURATED CLASS SCHEDULE -->
+  <section id="classes" class="py-24 sm:py-32 px-6 lg:px-10 max-w-[1440px] mx-auto">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-14 reveal">
+      <div>
+        <div class="font-mono text-[11px] uppercase tracking-[0.25em] text-titanium mb-3">03 / Curated Programming</div>
+        <h2 class="font-display text-2xl sm:text-4xl lg:text-5xl font-bold uppercase tracking-[0.04em]">
+          Daily Sessions
+        </h2>
+      </div>
+
+      <!-- Filter Tabs -->
+      <div class="flex flex-wrap gap-2" id="schedule-filters">
+        <button data-filter="all" class="filter-btn bg-alabaster text-obsidian font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.18em] px-4 py-2 transition-colors">
+          All
+        </button>
+        <button data-filter="strength" class="filter-btn hairline-all text-slateMuted hover:text-alabaster font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.18em] px-4 py-2 transition-colors">
+          Strength
+        </button>
+        <button data-filter="conditioning" class="filter-btn hairline-all text-slateMuted hover:text-alabaster font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.18em] px-4 py-2 transition-colors">
+          Conditioning
+        </button>
+        <button data-filter="recovery" class="filter-btn hairline-all text-slateMuted hover:text-alabaster font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.18em] px-4 py-2 transition-colors">
+          Recovery
+        </button>
+      </div>
+    </div>
+
+    <!-- Schedule Rows -->
+    <div class="hairline-t" id="schedule-list">
+      <!-- Row 1 -->
+      <div class="schedule-item hairline-b py-7 grid grid-cols-1 md:grid-cols-12 gap-4 items-center group hover:bg-charcoal/60 px-2 sm:px-4 transition-colors" data-category="strength">
+        <div class="md:col-span-2 font-mono text-xs text-titanium tracking-[0.15em]">06:30 — 07:30</div>
+        <div class="md:col-span-4">
+          <div class="font-display text-base sm:text-lg uppercase tracking-[0.05em]">Hypertrophy Foundry</div>
+          <div class="font-mono text-[10px] uppercase tracking-[0.18em] text-slateMuted mt-1">Strength • Zone 01</div>
+        </div>
+        <div class="md:col-span-3">
+          <div class="text-sm text-alabaster">Marcus Vance</div>
+          <div class="text-xs text-slateMuted group-hover:text-white/80 transition-colors">Former Olympic Strength Coach</div>
+        </div>
+        <div class="md:col-span-3 flex md:justify-end items-center gap-4">
+          <span class="font-mono text-[10px] uppercase tracking-[0.16em] text-slateMuted">04 Spots</span>
+          <button
+            onclick="openModal('reserve', 'Hypertrophy Foundry — 06:30')"
+            class="magnetic-btn hairline-all hover:border-titanium hover:text-titanium font-mono text-[10px] uppercase tracking-[0.18em] px-4 py-2"
+          >
+            Reserve
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2 -->
+      <div class="schedule-item hairline-b py-7 grid grid-cols-1 md:grid-cols-12 gap-4 items-center group hover:bg-charcoal/60 px-2 sm:px-4 transition-colors" data-category="conditioning">
+        <div class="md:col-span-2 font-mono text-xs text-titanium tracking-[0.15em]">09:00 — 09:50</div>
+        <div class="md:col-span-4">
+          <div class="font-display text-base sm:text-lg uppercase tracking-[0.05em]">VO2 Threshold Lab</div>
+          <div class="font-mono text-[10px] uppercase tracking-[0.18em] text-slateMuted mt-1">Conditioning • Zone 02</div>
+        </div>
+        <div class="md:col-span-3">
+          <div class="text-sm text-alabaster">Elena Rostova</div>
+          <div class="text-xs text-slateMuted group-hover:text-white/80 transition-colors">Exercise Physiologist, PhD</div>
+        </div>
+        <div class="md:col-span-3 flex md:justify-end items-center gap-4">
+          <span class="font-mono text-[10px] uppercase tracking-[0.16em] text-slateMuted">06 Spots</span>
+          <button
+            onclick="openModal('reserve', 'VO2 Threshold Lab — 09:00')"
+            class="magnetic-btn hairline-all hover:border-titanium hover:text-titanium font-mono text-[10px] uppercase tracking-[0.18em] px-4 py-2"
+          >
+            Reserve
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 3 -->
+      <div class="schedule-item hairline-b py-7 grid grid-cols-1 md:grid-cols-12 gap-4 items-center group hover:bg-charcoal/60 px-2 sm:px-4 transition-colors" data-category="recovery">
+        <div class="md:col-span-2 font-mono text-xs text-titanium tracking-[0.15em]">12:30 — 13:15</div>
+        <div class="md:col-span-4">
+          <div class="font-display text-base sm:text-lg uppercase tracking-[0.05em]">Thermal Contrast Reset</div>
+          <div class="font-mono text-[10px] uppercase tracking-[0.18em] text-slateMuted mt-1">Recovery • Zone 03</div>
+        </div>
+        <div class="md:col-span-3">
+          <div class="text-sm text-alabaster">Kenji Takahashi</div>
+          <div class="text-xs text-slateMuted group-hover:text-white/80 transition-colors">Breathwork & Cryo Specialist</div>
+        </div>
+        <div class="md:col-span-3 flex md:justify-end items-center gap-4">
+          <span class="font-mono text-[10px] uppercase tracking-[0.16em] text-slateMuted">03 Spots</span>
+          <button
+            onclick="openModal('reserve', 'Thermal Contrast Reset — 12:30')"
+            class="magnetic-btn hairline-all hover:border-titanium hover:text-titanium font-mono text-[10px] uppercase tracking-[0.18em] px-4 py-2"
+          >
+            Reserve
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 4 -->
+      <div class="schedule-item hairline-b py-7 grid grid-cols-1 md:grid-cols-12 gap-4 items-center group hover:bg-charcoal/60 px-2 sm:px-4 transition-colors" data-category="strength">
+        <div class="md:col-span-2 font-mono text-xs text-titanium tracking-[0.15em]">18:00 — 19:00</div>
+        <div class="md:col-span-4">
+          <div class="font-display text-base sm:text-lg uppercase tracking-[0.05em]">Kinetic Power Protocol</div>
+          <div class="font-mono text-[10px] uppercase tracking-[0.18em] text-slateMuted mt-1">Strength • Zone 01</div>
+        </div>
+        <div class="md:col-span-3">
+          <div class="text-sm text-alabaster">Julian Mercer</div>
+          <div class="text-xs text-slateMuted group-hover:text-white/80 transition-colors">Force-Plate Performance Director</div>
+        </div>
+        <div class="md:col-span-3 flex md:justify-end items-center gap-4">
+          <span class="font-mono text-[10px] uppercase tracking-[0.16em] text-slateMuted">05 Spots</span>
+          <button
+            onclick="openModal('reserve', 'Kinetic Power Protocol — 18:00')"
+            class="magnetic-btn hairline-all hover:border-titanium hover:text-titanium font-mono text-[10px] uppercase tracking-[0.18em] px-4 py-2"
+          >
+            Reserve
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. MEMBERSHIP TIERS -->
+  <section id="membership" class="py-24 sm:py-32 px-6 lg:px-10 max-w-[1440px] mx-auto hairline-t">
+    <div class="text-center max-w-2xl mx-auto mb-16 reveal">
+      <div class="font-mono text-[11px] uppercase tracking-[0.25em] text-titanium mb-3">04 / Membership</div>
+      <h2 class="font-display text-2xl sm:text-4xl lg:text-5xl font-bold uppercase tracking-[0.04em]">
+        Access Tiers
+      </h2>
+      <p class="mt-4 text-slateMuted text-sm sm:text-base font-light">
+        Membership is strictly capped at 350 individuals per flagship club to preserve spatial tranquility and equipment availability.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <!-- Tier 1: Foundation -->
+      <div class="tilt-card bg-charcoal hairline-all p-8 sm:p-10 flex flex-col justify-between reveal">
+        <div>
+          <div class="font-mono text-[11px] uppercase tracking-[0.2em] text-slateMuted mb-6">Tier 01</div>
+          <h3 class="font-display text-xl uppercase tracking-[0.06em]">Foundation</h3>
+          <div class="mt-5 mb-8 flex items-baseline gap-2">
+            <span class="font-display text-3xl sm:text-4xl font-bold">$480</span>
+            <span class="font-mono text-[11px] text-slateMuted uppercase">/ month</span>
+          </div>
+          <ul class="space-y-4 font-mono text-[11px] uppercase tracking-[0.12em] text-white/75 pt-6 hairline-t">
+            <li class="flex items-center gap-3"><span class="w-1.5 h-1.5 bg-slateMuted"></span>All Strength & Metabolic Zones</li>
+            <li class="flex items-center gap-3"><span class="w-1.5 h-1.5 bg-slateMuted"></span>Unlimited Daily Sessions</li>
+            <li class="flex items-center gap-3"><span class="w-1.5 h-1.5 bg-slateMuted"></span>Infrared Sauna & Plunge Pools</li>
+            <li class="flex items-center gap-3"><span class="w-1.5 h-1.5 bg-slateMuted"></span>Bi-Annual DEXA Analysis</li>
+          </ul>
+        </div>
+        <button
+          onclick="openModal('membership', 'Foundation Tier ($480/mo)')"
+          class="magnetic-btn mt-10 w-full hairline-all hover:bg-alabaster hover:text-obsidian font-mono text-[11px] uppercase tracking-[0.2em] py-3.5"
+        >
+          Apply — Foundation
+        </button>
+      </div>
+
+      <!-- Tier 2: Performance (Highlighted) -->
+      <div class="tilt-card bg-[#141418] border border-titanium/50 p-8 sm:p-10 flex flex-col justify-between relative reveal">
+        <div class="absolute top-0 right-0 bg-titanium text-obsidian font-mono text-[9px] uppercase tracking-[0.22em] px-3 py-1 font-medium">
+          Most Selected
+        </div>
+        <div>
+          <div class="font-mono text-[11px] uppercase tracking-[0.2em] text-titanium mb-6">Tier 02</div>
+          <h3 class="font-display text-xl uppercase tracking-[0.06em]">Performance</h3>
+          <div class="mt-5 mb-8 flex items-baseline gap-2">
+            <span class="font-display text-3xl sm:text-4xl font-bold text-titanium">$950</span>
+            <span class="font-mono text-[11px] text-slateMuted uppercase">/ month</span>
+          </div>
+          <ul class="space-y-4 font-mono text-[11px] uppercase tracking-[0.12em] text-white/85 pt-6 hairline-t">
+            <li class="flex items-center gap-3"><span class="w-1.5 h-1.5 bg-titanium"></span>Global Access (TYO/LDN/NYC/ZRH)</li>
+            <li class="flex items-center gap-3"><span class="w-1.5 h-1.5 bg-titanium"></span>Unlimited Cryo & Hyperbaric O2</li>
+            <li class="flex items-center gap-3"><span class="w-1.5 h-1.5 bg-titanium"></span>4 Private Coaching Sessions / mo</li>
+            <li class="flex items-center gap-3"><span class="w-1.5 h-1.5 bg-titanium"></span>Quarterly Blood & VO2 Profiling</li>
+          </ul>
+        </div>
+        <button
+          onclick="openModal('membership', 'Performance Tier ($950/mo)')"
+          class="magnetic-btn mt-10 w-full bg-titanium text-obsidian hover:bg-alabaster font-mono text-[11px] uppercase tracking-[0.2em] py-3.5 font-medium"
+        >
+          Apply — Performance
+        </button>
+      </div>
+
+      <!-- Tier 3: Sovereign Private -->
+      <div class="tilt-card bg-charcoal hairline-all p-8 sm:p-10 flex flex-col justify-between reveal">
+        <div>
+          <div class="font-mono text-[11px] uppercase tracking-[0.2em] text-slateMuted mb-6">Tier 03</div>
+          <h3 class="font-display text-xl uppercase tracking-[0.06em]">Sovereign</h3>
+          <div class="mt-5 mb-8 flex items-baseline gap-2">
+            <span class="font-display text-3xl sm:text-4xl font-bold">$2,400</span>
+            <span class="font-mono text-[11px] text-slateMuted uppercase">/ month</span>
+          </div>
+          <ul class="space-y-4 font-mono text-[11px] uppercase tracking-[0.12em] text-white/75 pt-6 hairline-t">
+            <li class="flex items-center gap-3"><span class="w-1.5 h-1.5 bg-slateMuted"></span>Dedicated Private Suite Entry</li>
+            <li class="flex items-center gap-3"><span class="w-1.5 h-1.5 bg-slateMuted"></span>Unlimited 1-on-1 Specialist Access</li>
+            <li class="flex items-center gap-3"><span class="w-1.5 h-1.5 bg-slateMuted"></span>Personal Valet & Apparel Laundry</li>
+            <li class="flex items-center gap-3"><span class="w-1.5 h-1.5 bg-slateMuted"></span>24/7 Biometric Facility Access</li>
+          </ul>
+        </div>
+        <button
+          onclick="openModal('membership', 'Sovereign Private Tier ($2,400/mo)')"
+          class="magnetic-btn mt-10 w-full hairline-all hover:bg-alabaster hover:text-obsidian font-mono text-[11px] uppercase tracking-[0.2em] py-3.5"
+        >
+          Inquire — Sovereign
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. FOOTER & PRIVATE INQUIRY -->
+  <footer class="hairline-t bg-obsidian pt-20 pb-10 px-6 lg:px-10 overflow-hidden">
+    <div class="max-w-[1440px] mx-auto">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-12 mb-20">
+        <!-- Waitlist Input -->
+        <div class="md:col-span-6">
+          <div class="font-mono text-[11px] uppercase tracking-[0.25em] text-titanium mb-4">Private Tour & Waitlist</div>
+          <p class="text-slateMuted text-sm max-w-md mb-6">
+            Enter your email to request a confidential architectural tour of our nearest flagship club.
+          </p>
+          <form id="waitlist-form" class="flex flex-col sm:flex-row gap-3 max-w-md" onsubmit="handleWaitlist(event)">
+            <input
+              type="email"
+              required
+              placeholder="name@domain.com"
+              class="flex-1 bg-charcoal hairline-all px-4 py-3.5 font-mono text-xs text-alabaster placeholder:text-slateMuted focus:outline-none focus:border-titanium transition-colors"
+            />
+            <button
+              type="submit"
+              class="bg-alabaster text-obsidian hover:bg-titanium font-mono text-[11px] uppercase tracking-[0.2em] px-6 py-3.5 font-medium transition-colors"
+            >
+              Request
+            </button>
+          </form>
+          <div id="waitlist-msg" class="hidden mt-3 font-mono text-[11px] text-titanium tracking-wider">
+            ✓ Request logged. Our concierge will contact you within 24 hours.
+          </div>
+        </div>
+
+        <!-- Locations -->
+        <div class="md:col-span-3 font-mono text-[11px] uppercase tracking-[0.18em]">
+          <div class="text-alabaster mb-4">Flagships</div>
+          <ul class="space-y-2.5 text-slateMuted">
+            <li>Tokyo — Minami-Aoyama</li>
+            <li>London — Mayfair</li>
+            <li>New York — Tribeca</li>
+            <li>Zurich — Paradeplatz</li>
+          </ul>
+        </div>
+
+        <!-- Hours -->
+        <div class="md:col-span-3 font-mono text-[11px] uppercase tracking-[0.18em]">
+          <div class="text-alabaster mb-4">Hours</div>
+          <ul class="space-y-2.5 text-slateMuted">
+            <li>Mon–Fri: 05:00 — 23:00</li>
+            <li>Sat–Sun: 06:00 — 21:00</li>
+            <li class="text-titanium pt-2">Sovereign: 24/7 Biometric</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Monumental Full-Width Wordmark -->
+      <div class="hairline-t pt-8 pb-4 select-none">
+        <div class="font-display font-bold uppercase text-center text-white/[0.06] leading-none tracking-[0.18em] text-[22vw] lg:text-[18vw]">
+          AURA
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row justify-between items-center gap-4 font-mono text-[10px] uppercase tracking-[0.2em] text-slateMuted pt-4 hairline-t">
+        <div>© 2026 AURA Private Performance Clubs.</div>
+        <div class="flex gap-6">
+          <a href="#" class="hover:text-alabaster transition-colors">Privacy</a>
+          <a href="#" class="hover:text-alabaster transition-colors">Terms</a>
+          <a href="#" class="hover:text-alabaster transition-colors">Concierge</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- SLEEK DARK MODAL (Membership / Class Reservation) -->
+  <div id="aura-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4">
+    <div class="absolute inset-0 bg-black/80 backdrop-blur-md" onclick="closeModal()"></div>
+    <div class="relative z-10 w-full max-w-md bg-charcoal hairline-all p-8 sm:p-10">
+      <div class="flex items-center justify-between mb-6">
+        <div id="modal-kicker" class="font-mono text-[10px] uppercase tracking-[0.25em] text-titanium">
+          Private Inquiry
+        </div>
+        <button onclick="closeModal()" class="text-slateMuted hover:text-alabaster font-mono text-xs">
+          [CLOSE]
+        </button>
+      </div>
+      <h3 id="modal-title" class="font-display text-lg uppercase tracking-[0.05em] mb-6">
+        Apply for Membership
+      </h3>
+
+      <form id="modal-form" onsubmit="handleModalSubmit(event)" class="space-y-4">
+        <div>
+          <label class="block font-mono text-[10px] uppercase tracking-[0.18em] text-slateMuted mb-2">Full Name</label>
+          <input
+            type="text"
+            required
+            placeholder="Alex Mercer"
+            class="w-full bg-obsidian hairline-all px-4 py-3 font-sans text-sm text-alabaster focus:outline-none focus:border-titanium"
+          />
+        </div>
+        <div>
+          <label class="block font-mono text-[10px] uppercase tracking-[0.18em] text-slateMuted mb-2">Email Address</label>
+          <input
+            type="email"
+            required
+            placeholder="alex@domain.com"
+            class="w-full bg-obsidian hairline-all px-4 py-3 font-sans text-sm text-alabaster focus:outline-none focus:border-titanium"
+          />
+        </div>
+        <button
+          type="submit"
+          class="w-full mt-2 bg-titanium text-obsidian hover:bg-alabaster font-mono text-[11px] uppercase tracking-[0.2em] py-3.5 font-medium transition-colors"
+        >
+          Confirm Request
+        </button>
+      </form>
+
+      <div id="modal-success" class="hidden text-center py-6">
+        <div class="w-10 h-10 mx-auto mb-4 border border-titanium flex items-center justify-center text-titanium font-mono">✓</div>
+        <div class="font-display text-sm uppercase tracking-[0.1em] mb-2">Confirmation Received</div>
+        <p class="text-xs text-slateMuted leading-relaxed">
+          Our membership director has logged your request and will reach out privately.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT: THREE.JS 3D SCENE & INTERACTIONS -->
+  <script>
+    // =========================================================================
+    // 1. THREE.JS HERO CENTERPIECE (Sculpted Obsidian & Titanium Torus Knot)
+    // =========================================================================
+    let scene, camera, renderer, sculptureGroup, knotMesh, ringMesh, outerRingMesh, wireframeShell, particleField;
+    let mouseX = 0, mouseY = 0;
+    let targetX = 0, targetY = 0;
+    let scrollProgress = 0;
+
+    function initHero3D() {
+      const container = document.getElementById('hero-canvas-container');
+      if (!container || typeof THREE === 'undefined') return;
+
+      scene = new THREE.Scene();
+
+      camera = new THREE.PerspectiveCamera(
+        40,
+        container.clientWidth / container.clientHeight,
+        0.1,
+        120
+      );
+      camera.position.set(0, 0, 7.6);
+
+      // Pre-check WebGL availability so Three.js doesn't log a console error
+      const testCanvas = document.createElement('canvas');
+      const gl =
+        testCanvas.getContext('webgl2') ||
+        testCanvas.getContext('webgl') ||
+        testCanvas.getContext('experimental-webgl');
+      if (!gl) {
+        renderHeroFallback(container);
+        return;
+      }
+
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      } catch (err) {
+        renderHeroFallback(container);
+        return;
+      }
+
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.38;
+      container.appendChild(renderer.domElement);
+
+      sculptureGroup = new THREE.Group();
+      scene.add(sculptureGroup);
+
+      // Primary Sculpted Obsidian Torus Knot (Ultra-Reflective PBR Clearcoat)
+      const knotGeo = new THREE.TorusKnotGeometry(1.48, 0.36, 260, 44, 2, 3);
+      const obsidianMat = new THREE.MeshPhysicalMaterial({
+        color: 0x0a0a0d,
+        metalness: 0.94,
+        roughness: 0.11,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        reflectivity: 1.0,
+      });
+      knotMesh = new THREE.Mesh(knotGeo, obsidianMat);
+      sculptureGroup.add(knotMesh);
+
+      // Inner Alabaster/Chrome Wireframe Cage for ultra-3D architectural depth
+      const wireGeo = new THREE.IcosahedronGeometry(2.15, 1);
+      const wireMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.16,
+      });
+      wireframeShell = new THREE.Mesh(wireGeo, wireMat);
+      sculptureGroup.add(wireframeShell);
+
+      // Brushed Champagne Titanium Orbital Ring (Inner Gyroscope)
+      const ringGeo = new THREE.TorusGeometry(2.68, 0.032, 32, 180);
+      const titaniumMat = new THREE.MeshStandardMaterial({
+        color: 0xd4af37,
+        metalness: 0.96,
+        roughness: 0.18,
+      });
+      ringMesh = new THREE.Mesh(ringGeo, titaniumMat);
+      ringMesh.rotation.x = Math.PI / 2.5;
+      ringMesh.rotation.y = Math.PI / 7;
+      sculptureGroup.add(ringMesh);
+
+      // Polished White Chrome Outer Gyroscope Ring
+      const outerRingGeo = new THREE.TorusGeometry(3.25, 0.018, 24, 180);
+      const chromeMat = new THREE.MeshStandardMaterial({
+        color: 0xf5f5f7,
+        metalness: 1.0,
+        roughness: 0.08,
+      });
+      outerRingMesh = new THREE.Mesh(outerRingGeo, chromeMat);
+      outerRingMesh.rotation.x = -Math.PI / 3.2;
+      outerRingMesh.rotation.z = Math.PI / 5;
+      sculptureGroup.add(outerRingMesh);
+
+      // Floating Kinetic Monochrome & Gold Particle Field
+      const particleCount = 420;
+      const positions = new Float32Array(particleCount * 3);
+      for (let i = 0; i < particleCount; i++) {
+        const radius = 3.8 + Math.random() * 5.2;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+        positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+        positions[i * 3 + 2] = radius * Math.cos(phi);
+      }
+      const particleGeo = new THREE.BufferGeometry();
+      particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const particleMat = new THREE.PointsMaterial({
+        color: 0xf5f5f7,
+        size: 0.035,
+        transparent: true,
+        opacity: 0.72,
+      });
+      particleField = new THREE.Points(particleGeo, particleMat);
+      scene.add(particleField);
+
+      // Studio High-Contrast Black & White + Champagne Rim Lighting
+      const ambient = new THREE.AmbientLight(0xffffff, 0.45);
+      scene.add(ambient);
+
+      const champagneRim = new THREE.DirectionalLight(0xd4af37, 3.2);
+      champagneRim.position.set(5, 4, 4);
+      scene.add(champagneRim);
+
+      const crispWhiteKey = new THREE.DirectionalLight(0xffffff, 2.8);
+      crispWhiteKey.position.set(-6, 5, 5);
+      scene.add(crispWhiteKey);
+
+      const coolBackFill = new THREE.PointLight(0xe5e7eb, 3.0, 28);
+      coolBackFill.position.set(0, -4, -5);
+      scene.add(coolBackFill);
+
+      // Listeners
+      window.addEventListener('resize', onWindowResize);
+      window.addEventListener('mousemove', (e) => {
+        mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+        mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+      });
+      window.addEventListener('scroll', () => {
+        const heroHeight = window.innerHeight || 1;
+        scrollProgress = Math.min(Math.max(window.scrollY / heroHeight, 0), 1.5);
+      });
+
+      animate3D();
+    }
+
+    function renderHeroFallback(container) {
+      container.innerHTML = `
+        <div class="w-full h-full flex items-center justify-center relative overflow-hidden">
+          <div class="absolute w-[380px] h-[380px] sm:w-[520px] sm:h-[520px] rounded-full border border-white/25 animate-[spin_32s_linear_infinite]"></div>
+          <div class="absolute w-[320px] h-[320px] sm:w-[440px] sm:h-[440px] rounded-full border border-titanium/45 animate-[spin_24s_linear_infinite_reverse]" style="transform: rotateX(68deg);"></div>
+          <div class="absolute w-[240px] h-[240px] sm:w-[320px] sm:h-[320px] rounded-full border border-white/30 animate-[spin_18s_linear_infinite]" style="transform: rotateY(55deg);"></div>
+          <div class="absolute w-[180px] h-[180px] sm:w-[240px] sm:h-[240px] rounded-full bg-gradient-to-tr from-[#050507] via-[#2b2b32] to-white/70 border border-white/30 shadow-[0_0_120px_rgba(255,255,255,0.28)]"></div>
+        </div>
+      `;
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('hero-canvas-container');
+      if (!container || !camera || !renderer) return;
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+
+      // Smooth mouse parallax interpolation
+      targetX += (mouseX * 0.45 - targetX) * 0.045;
+      targetY += (mouseY * 0.45 - targetY) * 0.045;
+
+      // Multi-layered ultra-3D rotation + scroll zoom/twist
+      if (knotMesh && ringMesh && outerRingMesh && wireframeShell && sculptureGroup) {
+        knotMesh.rotation.y += 0.0032;
+        knotMesh.rotation.x += 0.0014;
+        ringMesh.rotation.z -= 0.0024;
+        ringMesh.rotation.x += 0.0008;
+        outerRingMesh.rotation.y += 0.0019;
+        outerRingMesh.rotation.z += 0.0011;
+        wireframeShell.rotation.y -= 0.001;
+        wireframeShell.rotation.x += 0.0006;
+
+        sculptureGroup.rotation.y = targetX + scrollProgress * 1.1;
+        sculptureGroup.rotation.x = targetY + scrollProgress * 0.5;
+      }
+
+      if (particleField) {
+        particleField.rotation.y += 0.0005;
+        particleField.rotation.x = targetY * 0.25;
+      }
+
+      if (camera) {
+        camera.position.z = 7.6 - scrollProgress * 2.5;
+      }
+
+      if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+      }
+    }
+
+    window.onload = function () {
+      initHero3D();
+      initScrollReveals();
+      initCounters();
+      initTiltCards();
+      initScheduleFilters();
+    };
+
+    // =========================================================================
+    // 2. WEB AUDIO API AMBIENT ARCHITECTURAL DRONE
+    // =========================================================================
+    let audioCtx = null;
+    let isAudioPlaying = false;
+    let masterGain = null;
+
+    function toggleAmbientAudio() {
+      const label = document.getElementById('audio-label');
+      const bars = document.querySelectorAll('#audio-bars span');
+
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.0;
+        masterGain.connect(audioCtx.destination);
+
+        // Deep minimal drone oscillators
+        const freqs = [55, 82.41, 110.2];
+        freqs.forEach((f, idx) => {
+          const osc = audioCtx.createOscillator();
+          const filter = audioCtx.createBiquadFilter();
+          osc.type = idx === 0 ? 'sine' : 'triangle';
+          osc.frequency.value = f;
+          filter.type = 'lowpass';
+          filter.frequency.value = 180;
+          osc.connect(filter);
+          filter.connect(masterGain);
+          osc.start();
+        });
+      }
+
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+
+      isAudioPlaying = !isAudioPlaying;
+      const now = audioCtx.currentTime;
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.linearRampToValueAtTime(isAudioPlaying ? 0.07 : 0.0, now + 0.8);
+
+      label.textContent = isAudioPlaying ? 'Audio: On' : 'Audio: Off';
+      bars.forEach((bar, i) => {
+        bar.style.backgroundColor = isAudioPlaying ? '#D4AF37' : '#8E8E93';
+        bar.style.height = isAudioPlaying ? `${6 + ((i * 5) % 8)}px` : '4px';
+      });
+    }
+
+    // =========================================================================
+    // 3. SCROLL REVEALS & BIOMETRIC COUNTERS
+    // =========================================================================
+    function initScrollReveals() {
+      const reveals = document.querySelectorAll('.reveal');
+      let staggerQueue = 0;
+      let resetTimer = null;
+
+      const observer = new IntersectionObserver(
+        (entries, obs) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            const el = entry.target;
+            const delayMs = staggerQueue * 150; // 0.15s one-by-one flow
+            staggerQueue++;
+
+            setTimeout(() => {
+              el.classList.add('visible');
+            }, delayMs);
+
+            obs.unobserve(el);
+
+            clearTimeout(resetTimer);
+            resetTimer = setTimeout(() => {
+              staggerQueue = 0;
+            }, 300);
+          });
+        },
+        { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
+      );
+
+      reveals.forEach((el) => observer.observe(el));
+    }
+
+    function initCounters() {
+      const observer = new IntersectionObserver(
+        (entries, obs) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            const el = entry.target;
+            const target = parseFloat(el.dataset.target);
+            const decimals = parseInt(el.dataset.decimals || '0', 10);
+            const duration = 1400;
+            const start = performance.now();
+
+            function update(now) {
+              const progress = Math.min((now - start) / duration, 1);
+              const eased = 1 - Math.pow(1 - progress, 3);
+              el.textContent = (target * eased).toFixed(decimals);
+              if (progress < 1) requestAnimationFrame(update);
+            }
+            requestAnimationFrame(update);
+            obs.unobserve(el);
+          });
+        },
+        { threshold: 0.5 }
+      );
+      document.querySelectorAll('.counter').forEach((c) => observer.observe(c));
+    }
+
+    // =========================================================================
+    // 4. 3D PERSPECTIVE TILT CARDS
+    // =========================================================================
+    function initTiltCards() {
+      document.querySelectorAll('.tilt-card').forEach((card) => {
+        card.addEventListener('mousemove', (e) => {
+          const rect = card.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          const rotateX = ((y - rect.height / 2) / rect.height) * -6;
+          const rotateY = ((x - rect.width / 2) / rect.width) * 6;
+          card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.01,1.01,1.01)`;
+        });
+        card.addEventListener('mouseleave', () => {
+          card.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1,1,1)';
+        });
+      });
+    }
+
+    // =========================================================================
+    // 5. CLASS SCHEDULE FILTERING
+    // =========================================================================
+    function initScheduleFilters() {
+      const buttons = document.querySelectorAll('.filter-btn');
+      const items = document.querySelectorAll('.schedule-item');
+
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const filter = btn.dataset.filter;
+          buttons.forEach((b) => {
+            b.className =
+              'filter-btn hairline-all text-slateMuted hover:text-alabaster font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.18em] px-4 py-2 transition-colors';
+          });
+          btn.className =
+            'filter-btn bg-alabaster text-obsidian font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.18em] px-4 py-2 transition-colors';
+
+          items.forEach((item) => {
+            if (filter === 'all' || item.dataset.category === filter) {
+              item.style.display = 'grid';
+            } else {
+              item.style.display = 'none';
+            }
+          });
+        });
+      });
+    }
+
+    // =========================================================================
+    // 6. MODAL & WAITLIST HANDLERS
+    // =========================================================================
+    function openModal(type, title) {
+      const modal = document.getElementById('aura-modal');
+      const kicker = document.getElementById('modal-kicker');
+      const titleEl = document.getElementById('modal-title');
+      const form = document.getElementById('modal-form');
+      const success = document.getElementById('modal-success');
+
+      kicker.textContent = type === 'reserve' ? 'Session Reservation' : 'Private Inquiry';
+      titleEl.textContent = title;
+      form.classList.remove('hidden');
+      success.classList.add('hidden');
+      form.reset();
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('aura-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleModalSubmit(e) {
+      e.preventDefault();
+      document.getElementById('modal-form').classList.add('hidden');
+      document.getElementById('modal-success').classList.remove('hidden');
+    }
+
+    function handleWaitlist(e) {
+      e.preventDefault();
+      document.getElementById('waitlist-form').reset();
+      document.getElementById('waitlist-msg').classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>
